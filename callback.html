@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none';"
+  />
+  <title>Obsidian Drive Sync · Google 授权回调</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #59636e;
+      --border: #d8dee4;
+      --primary: #0969da;
+      --primary-hover: #0757b8;
+      --ok: #1a7f37;
+      --ok-bg: #dafbe1;
+      --warn: #9a6700;
+      --warn-bg: #fff8c5;
+      --err: #cf222e;
+      --err-bg: #ffebe9;
+      --code-bg: #f6f8fa;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --card: #161b22;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --primary: #2f81f7;
+        --primary-hover: #58a6ff;
+        --ok: #3fb950;
+        --ok-bg: rgba(46, 160, 67, 0.15);
+        --warn: #d29922;
+        --warn-bg: rgba(187, 128, 9, 0.15);
+        --err: #f85149;
+        --err-bg: rgba(248, 81, 73, 0.15);
+        --code-bg: #0d1117;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .card {
+      max-width: 560px;
+      margin: 24px auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .badge.ok { color: var(--ok); background: var(--ok-bg); }
+    .badge.warn { color: var(--warn); background: var(--warn-bg); }
+    .badge.err { color: var(--err); background: var(--err-bg); }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 10px;
+    }
+    p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .muted {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 18px 0 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      text-align: center;
+    }
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .hidden { display: none !important; }
+    details {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+      user-select: none;
+    }
+    .fallback-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .kv {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 6px 0;
+      word-break: break-all;
+    }
+    .copy-feedback {
+      font-size: 13px;
+      color: var(--ok);
+      margin-top: 8px;
+      min-height: 20px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="status-badge" class="badge warn">正在处理授权回调</div>
+    <h1 id="page-title">正在准备返回 Obsidian…</h1>
+    <p id="page-desc">本页面完全在你的浏览器本地运行，不连接任何第三方服务器，也不会保存或转发你的授权码。</p>
+
+    <div id="action-area" class="actions hidden">
+      <a id="open-obsidian-btn" class="btn primary" href="#">打开 Obsidian 完成授权</a>
+    </div>
+
+    <p id="hint-text" class="muted"></p>
+
+    <details id="fallback-details" class="hidden">
+      <summary>无法自动返回 Obsidian？点此展开手动返回兜底</summary>
+      <div class="fallback-box">
+        <p class="muted">
+          如果系统浏览器拦截了自动跳转，或在内置浏览器中打开：
+          1）先点击“在 Safari / 系统浏览器中打开”；
+          2）或复制下方链接粘贴到系统浏览器地址栏；
+          3）若仍无法拉起应用，可复制授权回执回到 Obsidian 手动粘贴（授权码一次性有效，请勿截图或分享给他人）。
+        </p>
+        <div class="kv">目标协议：<code id="meta-action"></code></div>
+        <div class="kv">目标仓库：<code id="meta-vault"></code></div>
+        <div class="kv">回调状态：<code id="meta-summary"></code></div>
+        <div class="actions">
+          <button id="copy-uri-btn" type="button" class="btn">复制 Obsidian 回跳链接</button>
+          <button id="copy-json-btn" type="button" class="btn">复制授权回执（JSON）</button>
+        </div>
+        <div id="copy-feedback" class="copy-feedback" aria-live="polite"></div>
+      </div>
+    </details>
+
+    <details id="selfcheck-details" class="hidden">
+      <summary>静态回调页配置说明（当前未携带授权参数）</summary>
+      <div class="fallback-box">
+        <p class="muted">
+          当你直接访问此地址（不带 <code>?code=</code> 或 <code>?error=</code>）时看到本提示，说明静态页面已成功托管且可被访问。
+        </p>
+        <div class="kv">当前完整回调 URI（请原样填入 Google Cloud 与 Obsidian 插件设置）：<br /><code id="canonical-url"></code></div>
+      </div>
+    </details>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var DEFAULT_ACTION = "obsidian-drive-sync-auth";
+      var ACTION_RE = /^[a-z0-9-]{3,64}$/;
+
+      function decodeBase64UrlUtf8(input) {
+        if (!input || typeof input !== "string") return "";
+        var normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+        var padLen = (4 - (normalized.length % 4)) % 4;
+        var padded = normalized + "===".slice(0, padLen);
+        var binary = atob(padded);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      }
+
+      function hasControlChars(str) {
+        for (var i = 0; i < str.length; i++) {
+          var code = str.charCodeAt(i);
+          if (code < 32 || code === 127) return true;
+        }
+        return false;
+      }
+
+      /**
+       * 从 state 中只读解析可选的 vault / action 元数据。
+       * 无论解析结果如何，原始 state 都会一字不差地透传回 Obsidian 供 PKCE/CSRF 校验。
+       */
+      function extractStateMeta(state) {
+        if (!state || typeof state !== "string") return {};
+        var sepIdx = state.indexOf("~");
+        if (sepIdx === -1 || sepIdx === state.length - 1) return {};
+        var encoded = state.slice(sepIdx + 1);
+        try {
+          var decoded = decodeBase64UrlUtf8(encoded);
+          if (!decoded || decoded.length > 512) return {};
+          if (decoded.charAt(0) === "{") {
+            var obj = JSON.parse(decoded);
+            if (!obj || typeof obj !== "object") return {};
+            var meta = {};
+            if (typeof obj.vault === "string" && obj.vault.length > 0 && obj.vault.length <= 256 && !hasControlChars(obj.vault)) {
+              meta.vault = obj.vault;
+            }
+            if (typeof obj.action === "string" && ACTION_RE.test(obj.action)) {
+              meta.action = obj.action;
+            }
+            return meta;
+          }
+          if (decoded.length <= 256 && !hasControlChars(decoded)) {
+            return { vault: decoded };
+          }
+        } catch (_err) {
+          return {};
+        }
+        return {};
+      }
+
+      function buildObsidianPayload(searchString) {
+        var params = new URLSearchParams(searchString || "");
+        var code = params.get("code") || "";
+        var state = params.get("state") || "";
+        var scope = params.get("scope") || "";
+        var error = params.get("error") || "";
+        var errorDescription = params.get("error_description") || "";
+
+        if (!code && !error) {
+          return { mode: "idle" };
+        }
+
+        var meta = extractStateMeta(state);
+        var action = meta.action || DEFAULT_ACTION;
+        var outParams = new URLSearchParams();
+        if (meta.vault) outParams.set("vault", meta.vault);
+        if (code) outParams.set("code", code);
+        if (state) outParams.set("state", state);
+        if (scope) outParams.set("scope", scope);
+        if (error) outParams.set("error", error);
+        if (errorDescription) outParams.set("error_description", errorDescription);
+
+        var deepLink = "obsidian://" + action + "?" + outParams.toString().replace(/\+/g, "%20");
+        var manualReceipt = {};
+        if (code) manualReceipt.code = code;
+        if (state) manualReceipt.state = state;
+        if (scope) manualReceipt.scope = scope;
+        if (error) manualReceipt.error = error;
+        if (errorDescription) manualReceipt.error_description = errorDescription;
+
+        return {
+          mode: error ? "error" : "success",
+          action: action,
+          vault: meta.vault || "",
+          hasCode: Boolean(code),
+          hasState: Boolean(state),
+          error: error,
+          errorDescription: errorDescription,
+          deepLink: deepLink,
+          manualJson: JSON.stringify(manualReceipt)
+        };
+      }
+
+      function copyText(text, feedbackEl, label) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(text).then(
+            function () {
+              feedbackEl.textContent = "已复制" + label + "。请尽快切回 Obsidian 完成操作。";
+            },
+            function () {
+              legacyCopy(text, feedbackEl, label);
+            }
+          );
+          return;
+        }
+        legacyCopy(text, feedbackEl, label);
+      }
+
+      function legacyCopy(text, feedbackEl, label) {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "readonly");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          feedbackEl.textContent = ok
+            ? "已复制" + label + "。请尽快切回 Obsidian 完成操作。"
+            : "当前浏览器阻止了自动复制，请重试或回到 Obsidian 重新连接。";
+        } catch (_err) {
+          feedbackEl.textContent = "当前浏览器阻止了自动复制，请重试或回到 Obsidian 重新连接。";
+        }
+      }
+
+      function runPage() {
+        var result = buildObsidianPayload(window.location.search);
+
+        // 读取查询参数后立即清理浏览器地址栏中的一次性授权码，减少历史记录与截图暴露面
+        if (result.mode !== "idle" && window.history && typeof window.history.replaceState === "function") {
+          try {
+            window.history.replaceState(null, "", window.location.pathname);
+          } catch (_err) {
+            // 忽略受限环境异常
+          }
+        }
+
+        var badgeEl = document.getElementById("status-badge");
+        var titleEl = document.getElementById("page-title");
+        var descEl = document.getElementById("page-desc");
+        var actionAreaEl = document.getElementById("action-area");
+        var openBtnEl = document.getElementById("open-obsidian-btn");
+        var hintEl = document.getElementById("hint-text");
+        var fallbackDetailsEl = document.getElementById("fallback-details");
+        var selfcheckDetailsEl = document.getElementById("selfcheck-details");
+        var metaActionEl = document.getElementById("meta-action");
+        var metaVaultEl = document.getElementById("meta-vault");
+        var metaSummaryEl = document.getElementById("meta-summary");
+        var copyUriBtn = document.getElementById("copy-uri-btn");
+        var copyJsonBtn = document.getElementById("copy-json-btn");
+        var copyFeedbackEl = document.getElementById("copy-feedback");
+        var canonicalUrlEl = document.getElementById("canonical-url");
+
+        if (result.mode === "idle") {
+          badgeEl.className = "badge ok";
+          badgeEl.textContent = "静态回调页就绪";
+          titleEl.textContent = "Obsidian Drive Sync 授权回调页";
+          descEl.textContent = "当前未收到 Google OAuth 回调参数。请从 Obsidian 插件设置中点击「连接 Google」发起授权，不要直接打开本页面。";
+          hintEl.textContent = "提示：如果你刚刚刷新过本页面，一次性授权码已被清除，请回到 Obsidian 重新点击「连接 Google」。";
+          canonicalUrlEl.textContent = window.location.origin + window.location.pathname;
+          selfcheckDetailsEl.classList.remove("hidden");
+          selfcheckDetailsEl.open = true;
+          return;
+        }
+
+        actionAreaEl.classList.remove("hidden");
+        fallbackDetailsEl.classList.remove("hidden");
+        openBtnEl.setAttribute("href", result.deepLink);
+        metaActionEl.textContent = "obsidian://" + result.action;
+        metaVaultEl.textContent = result.vault ? result.vault : "未指定（将路由到当前活跃库）";
+
+        if (result.mode === "success") {
+          badgeEl.className = "badge ok";
+          badgeEl.textContent = "Google 授权成功";
+          titleEl.textContent = "正在返回 Obsidian 完成连接…";
+          descEl.textContent = "已收到一次性 Google 授权码，正在通过本地协议传回 Obsidian。本页面不会读取、存储或向任何外部服务器发送你的令牌。";
+          hintEl.textContent = "如果浏览器弹出「打开 Obsidian？」确认框，请点击「打开」；iPad/iOS 若未自动跳转，请轻点上方蓝色按钮。";
+          metaSummaryEl.textContent = "已收到授权码（code）" + (result.hasState ? "与 state 校验参数" : "（缺少 state）");
+        } else {
+          badgeEl.className = "badge err";
+          badgeEl.textContent = result.error === "access_denied" ? "已取消授权" : "授权返回错误";
+          titleEl.textContent = result.error === "access_denied" ? "你取消了 Google 授权" : "Google 授权未完成";
+          descEl.textContent = result.error === "access_denied"
+            ? "未授予访问权限，本插件不会读取你的 Google Drive 数据。你可以返回 Obsidian 清理本次会话或重新发起连接。"
+            : ("Google 返回错误：" + result.error + (result.errorDescription ? "（" + result.errorDescription + "）" : ""));
+          hintEl.textContent = "建议点击上方按钮返回 Obsidian，让插件自动结束本次待授权状态。";
+          metaSummaryEl.textContent = "错误码：" + result.error;
+        }
+
+        copyUriBtn.addEventListener("click", function () {
+          copyText(result.deepLink, copyFeedbackEl, " Obsidian 回跳链接");
+        });
+        copyJsonBtn.addEventListener("click", function () {
+          copyText(result.manualJson, copyFeedbackEl, "授权回执 JSON");
+        });
+
+        // 延迟 250ms 自动拉起一次 obsidian://，保留页面 DOM 作为 iPad/受限浏览器的手动兜底界面
+        window.setTimeout(function () {
+          try {
+            window.location.href = result.deepLink;
+          } catch (_err) {
+            // 由用户点击主按钮或使用兜底面板处理
+          }
+        }, 250);
+      }
+
+      if (typeof window !== "undefined" && typeof document !== "undefined") {
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", runPage);
+        } else {
+          runPage();
+        }
+      }
+
+      if (typeof globalThis !== "undefined") {
+        globalThis.__ODS_CALLBACK__ = {
+          DEFAULT_ACTION: DEFAULT_ACTION,
+          extractStateMeta: extractStateMeta,
+          buildObsidianPayload: buildObsidianPayload
+        };
+      }
+    })();
+  </script>
+</body>
+</html>

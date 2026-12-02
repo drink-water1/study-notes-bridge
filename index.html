@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none';"
+  />
+  <title>Obsidian Drive Sync · 静态授权入口</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f7fa;
+      color: #1f2328;
+      line-height: 1.6;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0d1117; color: #e6edf3; }
+      .card { background: #161b22 !important; border-color: #30363d !important; }
+      code { background: #0d1117 !important; }
+    }
+    .card {
+      max-width: 560px;
+      margin: 24px auto;
+      background: #ffffff;
+      border: 1px solid #d8dee4;
+      border-radius: 14px;
+      padding: 24px;
+    }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    p { font-size: 15px; margin: 0 0 12px; }
+    code {
+      display: block;
+      padding: 10px 12px;
+      background: #f6f8fa;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      word-break: break-all;
+      margin: 8px 0 14px;
+    }
+    a.btn {
+      display: inline-block;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #0969da;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Obsidian Drive Sync 静态授权回调站点</h1>
+    <p>这是一个纯静态站点，仅用于在本地浏览器中把 Google OAuth 授权回调安全转交回 Obsidian。</p>
+    <p>本站点不包含任何后端代码、第三方脚本、统计遥测或令牌存储。</p>
+    <p>请在 Google Cloud Console 的 <strong>Authorized redirect URIs</strong> 与 Obsidian 插件设置中填写以下回调地址：</p>
+    <code id="cb-url"></code>
+    <a class="btn" href="./callback.html">检查回调页状态</a>
+  </main>
+  <script>
+    (function () {
+      "use strict";
+      var params = new URLSearchParams(window.location.search || "");
+      if (params.has("code") || params.has("error")) {
+        window.location.replace("./callback.html" + window.location.search);
+        return;
+      }
+      var basePath = window.location.pathname.replace(/\/index\.html$/i, "/").replace(/\/?$/, "/");
+      document.getElementById("cb-url").textContent = window.location.origin + basePath + "callback.html";
+    })();
+  </script>
+</body>
+</html>
